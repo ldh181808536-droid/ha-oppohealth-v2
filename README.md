@@ -12,7 +12,7 @@ OPPO 健康 v2：按 OPPO 健康新版 App **6.13.4**（versionCode 6130400，`c
 
 ## 登录与凭证
 
-沿用 ACCESS_ token + refresh_token + ssoid 自动续期；新版 App 的账号刷新改走用户中心组件，旧刷新接口目前仍可用，后续若失效需要重新抓取新版 token。
+token 自动续期已适配 OPPO 健康 6.13.4 新版账号 SDK：优先调用 `POST https://client-uc.heytapmobi.com/authorization/v1/token/refresh`（`envInfo` + `HMAC1_SK` 请求签名 + `V1` 信封：RSA-OAEP-SHA1 包裹一次性 AES-256-CTR 密钥），不再依赖新版 App 已移除的旧版 open SDK 刷新通道；若新版刷新失败且凭证带 `ssoid`，自动回退旧版 `uc-client-cn.heytapmobi.com/api/token/refresh` 作为兼容兜底。配置流程支持「从旧版 OPPO 健康导入凭证」，无需重新抓包。
 
 ## 实体
 

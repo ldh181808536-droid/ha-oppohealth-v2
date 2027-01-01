@@ -67,14 +67,17 @@ async def _async_build_credentials(
 ) -> dict[str, Any]:
     """校验凭证并生成要写入 config entry 的 data。
 
-    有 refresh_token + ssoid 时先走欢太 open SDK 刷新接口（顺带拿到 token 有效期），
-    再拿最终 token 调健康云做一次轻量校验；否则按旧版 TOKEN_ 方式本地解析有效期。
+    有 refresh_token 时先走新版账号 SDK V3 刷新接口（适配 OPPO 健康 6.13.4，
+    失败且带 ssoid 时自动回退旧版 open SDK），顺带拿到 token 有效期；
+    否则按旧版 TOKEN_ 方式本地解析有效期。
     失败向上抛出 OppoTokenRefreshError / OppoHealthAuthError / OppoHealthError。
     """
     session = async_get_clientsession(hass)
     refresh_exp: int | None = None
-    if refresh_token and ssoid:
-        info = await async_refresh_token(session, token, refresh_token, ssoid)
+    if refresh_token:
+        info = await async_refresh_token(
+            session, token, refresh_token, ssoid, device_id
+        )
         token = info["accessToken"]
         refresh_token = info["refreshToken"]
         exp = info.get("accessTokenExp")
@@ -90,7 +93,7 @@ async def _async_build_credentials(
         CONF_DEVICE_ID: device_id,
         CONF_TOKEN_EXP: exp,
     }
-    if refresh_token and ssoid:
+    if refresh_token:
         data.update(
             {
                 CONF_REFRESH_TOKEN: refresh_token,

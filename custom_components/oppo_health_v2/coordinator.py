@@ -131,7 +131,8 @@ class OppoHealthDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     # ------------------------------------------------------------ 自动续期
     @property
     def _can_refresh(self) -> bool:
-        return bool(self._refresh_token and self._ssoid)
+        # 新版账号 SDK V3 刷新只需要 accessToken + refreshToken；ssoid 仅旧版回退需要
+        return bool(self._refresh_token)
 
     def _needs_refresh(self, now_ms: int) -> bool:
         return (
@@ -141,7 +142,7 @@ class OppoHealthDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     async def _async_refresh_tokens(self, now_ms: int) -> bool:
-        """调用欢太 open SDK 刷新 token；成功返回 True 并写回 config entry。"""
+        """调用欢太账号刷新接口（新版 V3 优先、旧版兜底）；成功返回 True 并写回 config entry。"""
         if not self._can_refresh:
             return False
         if (
@@ -155,7 +156,11 @@ class OppoHealthDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         old_token = self.client.token
         try:
             info = await async_refresh_token(
-                self._session, old_token, self._refresh_token, self._ssoid
+                self._session,
+                old_token,
+                self._refresh_token,
+                self._ssoid,
+                self._entry.data.get(CONF_DEVICE_ID, ""),
             )
         except OppoTokenRefreshError as err:
             _LOGGER.warning("OPPO 健康 token 刷新失败: %s", err)
@@ -188,7 +193,8 @@ class OppoHealthDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             else "未知"
         )
         _LOGGER.info(
-            "OPPO 健康 token 刷新成功（%s），新有效期至 %s",
+            "OPPO 健康 token 刷新成功（%s，%s），新有效期至 %s",
+            "新版账号 SDK V3" if info.get("mechanism") == "account_v3" else "旧版 open SDK",
             "服务端已换发新 token" if rotated else "服务端未换发（未到临期窗口）",
             exp_txt,
         )
