@@ -12,7 +12,10 @@ CONF_SSOID = "ssoid"
 CONF_TOKEN_EXP = "token_exp"  # 毫秒时间戳
 CONF_REFRESH_TOKEN_EXP = "refresh_token_exp"  # 毫秒时间戳
 
-DEFAULT_SCAN_INTERVAL = 1800  # 30 分钟
+DEFAULT_SCAN_INTERVAL = 1800  # 兼容旧选项字段，现调度不再使用固定值
+# 每轮数据刷新后随机选择下一次刷新间隔（秒）：21～42 分钟
+RANDOM_SCAN_INTERVAL_MIN = 21 * 60
+RANDOM_SCAN_INTERVAL_MAX = 42 * 60
 MIN_SCAN_INTERVAL = 120
 MAX_SCAN_INTERVAL = 7200
 

@@ -43,9 +43,8 @@
     "step": {
       "init": {
         "title": "OPPO 健康 v2 选项",
-        "description": "修改轮询间隔；如需更换登录凭证，填下面任一项（留空沿用旧值）。",
+        "description": "数据刷新间隔固定为每轮随机 21～42 分钟；如需更换登录凭证，填下面任一项（留空沿用旧值）。",
         "data": {
-          "scan_interval": "轮询间隔（秒）",
           "token": "新 Token（留空不改）",
           "refresh_token": "新 Refresh Token（留空不改）",
           "ssoid": "新 SSOID（留空不改）",

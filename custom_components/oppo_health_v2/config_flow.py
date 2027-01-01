@@ -24,14 +24,10 @@ from .const import (
     CONF_DEVICE_ID,
     CONF_REFRESH_TOKEN,
     CONF_REFRESH_TOKEN_EXP,
-    CONF_SCAN_INTERVAL,
     CONF_SSOID,
     CONF_TOKEN,
     CONF_TOKEN_EXP,
-    DEFAULT_SCAN_INTERVAL,
     DOMAIN,
-    MAX_SCAN_INTERVAL,
-    MIN_SCAN_INTERVAL,
 )
 from .refresh import OppoTokenRefreshError, async_refresh_token
 
@@ -296,25 +292,10 @@ class OppoHealthOptionsFlow(config_entries.OptionsFlow):
 
             if not errors:
                 self.hass.config_entries.async_update_entry(entry, data=new_data)
-                return self.async_create_entry(
-                    title="", data={CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL]}
-                )
+                return self.async_create_entry(title="", data={})
 
-        options = entry.options
         schema = vol.Schema(
             {
-                vol.Required(
-                    CONF_SCAN_INTERVAL,
-                    default=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=MIN_SCAN_INTERVAL,
-                        max=MAX_SCAN_INTERVAL,
-                        step=60,
-                        mode=selector.NumberSelectorMode.BOX,
-                        unit_of_measurement="秒",
-                    )
-                ),
                 vol.Optional(CONF_TOKEN, default=""): _secret_selector(),
                 vol.Optional(CONF_REFRESH_TOKEN, default=""): _secret_selector(),
                 vol.Optional(CONF_SSOID, default=""): selector.TextSelector(),
