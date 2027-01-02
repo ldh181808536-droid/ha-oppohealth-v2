@@ -13,12 +13,10 @@ CONF_TOKEN_EXP = "token_exp"  # 毫秒时间戳
 CONF_REFRESH_TOKEN_EXP = "refresh_token_exp"  # 毫秒时间戳
 
 DEFAULT_SCAN_INTERVAL = 1800  # 兼容旧选项字段，现调度不再使用固定值
-# 全量数据（睡眠/心率/血氧/压力/体重/运动）随机间隔：21～42 分钟
-RANDOM_SCAN_INTERVAL_MIN = 21 * 60
-RANDOM_SCAN_INTERVAL_MAX = 42 * 60
-# 轻量步数刷新随机间隔：4～7 分钟，保证今日步数至少和旧版一样及时
-STEPS_SCAN_INTERVAL_MIN = 4 * 60
-STEPS_SCAN_INTERVAL_MAX = 7 * 60
+# 统一随机轮询间隔：30～60 分钟，对齐 OPPO 健康 App 正常的后台增量同步节奏
+# （App 不是分钟级轮询，主要在打开/手动刷新及后台同步时拉取数据）
+RANDOM_SCAN_INTERVAL_MIN = 30 * 60
+RANDOM_SCAN_INTERVAL_MAX = 60 * 60
 MIN_SCAN_INTERVAL = 120
 MAX_SCAN_INTERVAL = 7200
 
