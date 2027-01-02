@@ -1,12 +1,14 @@
 {
   "domain": "oppo_health_v2",
   "name": "OPPO 健康 v2",
-  "codeowners": ["@ldh181808536-droid"],
+  "codeowners": [
+    "@ldh181808536-droid"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/ldh181808536-droid/ha-oppohealth-v2",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/ldh181808536-droid/ha-oppohealth-v2/issues",
   "requirements": [],
-  "version": "2.1.1"
+  "version": "2.1.2"
 }

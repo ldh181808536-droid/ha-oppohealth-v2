@@ -27,6 +27,8 @@ from .const import (
     LOOKBACK_DAYS,
     RANDOM_SCAN_INTERVAL_MAX,
     RANDOM_SCAN_INTERVAL_MIN,
+    STEPS_SCAN_INTERVAL_MAX,
+    STEPS_SCAN_INTERVAL_MIN,
     REFRESH_RETRY_INTERVAL_MS,
     REFRESH_TOKEN_AHEAD_MS,
     TOKEN_REFRESH_AHEAD_MS,
@@ -98,9 +100,16 @@ class OppoHealthDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @staticmethod
     def _random_scan_interval() -> timedelta:
-        """随机下一次刷新间隔：21～42 分钟（每轮刷新后重新抽取）。"""
+        """随机全量刷新间隔：21～42 分钟（每轮全量刷新后重新抽取）。"""
         seconds = random.randint(RANDOM_SCAN_INTERVAL_MIN, RANDOM_SCAN_INTERVAL_MAX)
-        _LOGGER.debug("OPPO 健康 v2 下次刷新间隔 %d 秒（%.1f 分钟）", seconds, seconds / 60)
+        _LOGGER.debug("OPPO 健康 v2 下次全量刷新间隔 %d 秒（%.1f 分钟）", seconds, seconds / 60)
+        return timedelta(seconds=seconds)
+
+    @staticmethod
+    def _random_steps_interval() -> timedelta:
+        """随机轻量步数刷新间隔：4～7 分钟。"""
+        seconds = random.randint(STEPS_SCAN_INTERVAL_MIN, STEPS_SCAN_INTERVAL_MAX)
+        _LOGGER.debug("OPPO 健康 v2 下次步数刷新间隔 %d 秒（%.1f 分钟）", seconds, seconds / 60)
         return timedelta(seconds=seconds)
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -108,9 +117,11 @@ class OppoHealthDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=self._random_scan_interval(),
+            update_interval=self._random_steps_interval(),
             config_entry=entry,
         )
+        # 下次全量刷新时间戳（毫秒）；0 表示启动后第一次必须全量刷新
+        self._next_full_refresh = 0
         self._hass = hass
         self._entry = entry
         self._session = async_get_clientsession(hass)
@@ -209,13 +220,25 @@ class OppoHealthDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     # ------------------------------------------------------------------ 更新
     async def _async_update_data(self) -> dict[str, Any]:
-        # 本轮返回后 HA 按 update_interval 安排下一次刷新；每轮随机 21～42 分钟
-        self.update_interval = self._random_scan_interval()
-        since = int(time.time() * 1000) - LOOKBACK_DAYS * 86400_000
-        data: dict[str, Any] = {}
-        previous = self.data or {}
-        auth_error: OppoHealthAuthError | None = None
+        # 步数每 4～7 分钟轻量刷新一次；其余数据按 21～42 分钟随机间隔全量刷新。
+        # 这样步数时效不输旧版，同时避免频繁拉取睡眠/血氧/体重等重接口。
         now_ms = int(time.time() * 1000)
+        previous = self.data or {}
+        data: dict[str, Any] = dict(previous)
+        auth_error: OppoHealthAuthError | None = None
+        full_due = self._next_full_refresh <= now_ms
+        if full_due:
+            self._next_full_refresh = now_ms + random.randint(
+                RANDOM_SCAN_INTERVAL_MIN, RANDOM_SCAN_INTERVAL_MAX
+            ) * 1000
+            self.update_interval = self._random_steps_interval()
+        else:
+            steps_sec = random.randint(
+                STEPS_SCAN_INTERVAL_MIN, STEPS_SCAN_INTERVAL_MAX
+            )
+            until_full = max(30, int((self._next_full_refresh - now_ms) / 1000))
+            self.update_interval = timedelta(seconds=min(steps_sec, until_full))
+        since = now_ms - LOOKBACK_DAYS * 86400_000
 
         # 距到期不足 TOKEN_REFRESH_AHEAD_MS 时先自动刷新（失败按重试间隔退避）
         refreshed = False
@@ -249,21 +272,24 @@ class OppoHealthDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         days_left,
                     )
 
-        fetchers = (
-            ("steps", lambda: self._fetch_steps(since)),
-            ("sleep", lambda: self._fetch_sleep(since)),
-            ("heart_rate", lambda: self._fetch_heart_rate(since)),
-            ("heart_rate_live", lambda: self._fetch_live_sample(
-                since, _HEART_RATE_DETAIL_PATHS, "heartRateValue", "bpm")),
-            ("blood_oxygen", lambda: self._fetch_blood_oxygen(since)),
-            ("blood_oxygen_live", lambda: self._fetch_live_sample(
-                since, _BLOOD_OXYGEN_DETAIL_PATHS, "bloodOxygenSaturationValue", "spo2")),
-            ("stress", lambda: self._fetch_stress(since)),
-            ("stress_live", lambda: self._fetch_live_sample(
-                since, _STRESS_DETAIL_PATHS, "stressValue", "stress")),
-            ("weight", self._fetch_weight),
-            ("sport", self._fetch_sport),
-        )
+        if full_due:
+            fetchers = (
+                ("steps", lambda: self._fetch_steps(since)),
+                ("sleep", lambda: self._fetch_sleep(since)),
+                ("heart_rate", lambda: self._fetch_heart_rate(since)),
+                ("heart_rate_live", lambda: self._fetch_live_sample(
+                    since, _HEART_RATE_DETAIL_PATHS, "heartRateValue", "bpm")),
+                ("blood_oxygen", lambda: self._fetch_blood_oxygen(since)),
+                ("blood_oxygen_live", lambda: self._fetch_live_sample(
+                    since, _BLOOD_OXYGEN_DETAIL_PATHS, "bloodOxygenSaturationValue", "spo2")),
+                ("stress", lambda: self._fetch_stress(since)),
+                ("stress_live", lambda: self._fetch_live_sample(
+                    since, _STRESS_DETAIL_PATHS, "stressValue", "stress")),
+                ("weight", self._fetch_weight),
+                ("sport", self._fetch_sport),
+            )
+        else:
+            fetchers = (("steps", lambda: self._fetch_steps(since)),)
         for key, fetcher in fetchers:
             for attempt in (0, 1):
                 try:
