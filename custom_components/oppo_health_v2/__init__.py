@@ -10,6 +10,7 @@ from .const import DOMAIN
 from .coordinator import OppoHealthDataUpdateCoordinator
 
 PLATFORMS = [Platform.SENSOR]
+SERVICE_REFRESH_NOW = "refresh_now"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -18,6 +19,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    if not hass.services.has_service(DOMAIN, SERVICE_REFRESH_NOW):
+        async def _async_refresh_now(call) -> None:
+            for coord in list(hass.data.get(DOMAIN, {}).values()):
+                await coord.async_force_refresh()
+
+        hass.services.async_register(DOMAIN, SERVICE_REFRESH_NOW, _async_refresh_now)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True

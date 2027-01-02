@@ -219,6 +219,11 @@ class OppoHealthDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return True
 
     # ------------------------------------------------------------------ 更新
+    async def async_force_refresh(self) -> None:
+        """手动强制全量刷新一次（忽略步数轻量刷新间隔）。"""
+        self._next_full_refresh = 0
+        await self.async_refresh()
+
     async def _async_update_data(self) -> dict[str, Any]:
         # 步数每 4～7 分钟轻量刷新一次；其余数据按 21～42 分钟随机间隔全量刷新。
         # 这样步数时效不输旧版，同时避免频繁拉取睡眠/血氧/体重等重接口。
